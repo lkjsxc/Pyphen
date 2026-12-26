@@ -81,6 +81,22 @@ def test_dict_with_microsoft_cp1251_encoding(tmp_path):
     assert dic.inserted('речник') == 'реч-ник'
 
 
+def test_single_weight_patterns(tmp_path, monkeypatch):
+    """Parse a single weight without building a value for each letter."""
+    path = tmp_path / 'hyph_custom.dic'
+    patterns = 'UTF-8\n1ab\ncd2e\nfg3\nh0i\nj^^34k\nl\u0665m'
+    path.write_text(patterns, encoding='utf-8')
+
+    def unexpected_parse(pattern):
+        raise AssertionError(f'Unexpected full parse of {pattern}')
+
+    monkeypatch.setattr(pyphen, 'parse', unexpected_parse)
+    assert pyphen.HyphDict(path).patterns == {
+        'ab': (0, (1,)), 'cde': (2, (2,)), 'fg': (2, (3,)),
+        'jk': (1, (4,)), 'lm': (1, (5,)),
+    }
+
+
 def test_left_right():
     """Test the ``left`` and ``right`` parameters."""
     dic = pyphen.Pyphen(lang='nl_NL')

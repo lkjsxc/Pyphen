@@ -20,6 +20,7 @@ hdcache = {}
 
 # precompile some stuff
 parse_hex = re.compile(r'\^{2}([0-9a-f]{2})').sub
+single_weight = re.compile(r'(\D*)(\d)(\D*)').fullmatch
 parse = re.compile(r'(\d?)(\D?)').findall
 ignored = (
     '%', '#', 'LEFTHYPHENMIN', 'RIGHTHYPHENMIN',
@@ -124,13 +125,20 @@ class HyphDict:
                 continue
 
             # replace ^^hh with the real character
-            pattern = parse_hex(
-                lambda match: chr(int(match.group(1), 16)), pattern)
+            if '^^' in pattern:
+                pattern = parse_hex(
+                    lambda match: chr(int(match.group(1), 16)), pattern)
 
             # read nonstandard hyphen alternatives
             if '/' in pattern and '=' in pattern:
                 pattern, alternative = pattern.split('/', 1)
                 factory = AlternativeParser(pattern, alternative)
+            elif match := single_weight(pattern):
+                # With one weight, no leading or trailing zeros need trimming.
+                left, weight, right = match.groups()
+                if value := int(weight):
+                    self.patterns[left + right] = len(left), (value,)
+                continue
             else:
                 factory = int
 
